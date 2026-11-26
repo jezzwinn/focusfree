@@ -1,0 +1,66 @@
+# Codemagic CI for FOCUSFREE. Select "codemagic.yaml" as the configuration
+# source when adding the repo. Three independent workflows.
+
+workflows:
+  android-debug:
+    name: Android debug APK
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      flutter: stable
+      java: 17
+    scripts:
+      - name: Generate platform folders
+        script: flutter create --platforms=android,ios,web --org com.focusfree --project-name focusfree .
+      - name: Get packages
+        script: flutter pub get
+      - name: Install SQLite for tests
+        script: sudo apt-get update && sudo apt-get install -y libsqlite3-dev || true
+      - name: Analyze
+        script: flutter analyze
+      - name: Test
+        script: flutter test
+      - name: Build debug APK
+        script: flutter build apk --debug
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+
+  web-build:
+    name: Web build
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      flutter: stable
+    scripts:
+      - name: Generate platform folders
+        script: flutter create --platforms=android,ios,web --org com.focusfree --project-name focusfree .
+      - name: Get packages
+        script: flutter pub get
+      - name: Build web
+        script: flutter build web --release
+      - name: Zip web output
+        script: cd build && zip -r web.zip web
+    artifacts:
+      - build/web.zip
+
+  ios-unsigned:
+    name: iOS compile check (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Generate platform folders
+        script: flutter create --platforms=android,ios,web --org com.focusfree --project-name focusfree .
+      - name: Get packages
+        script: flutter pub get
+      - name: Install pods
+        script: cd ios && pod install
+      - name: Build iOS without code signing
+        script: flutter build ios --debug --no-codesign
+      - name: Zip app bundle
+        script: cd build/ios/iphoneos && zip -r Runner-unsigned.zip Runner.app
+    artifacts:
+      - build/ios/iphoneos/Runner-unsigned.zip
